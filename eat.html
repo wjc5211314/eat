@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>今天吃什么？ - 美食大转盘</title>
+    <style>
+        :root {
+            --primary-color: #ff6b6b;
+            --secondary-color: #feca57;
+            --bg-color: #f7f1e3;
+            --text-color: #2d3436;
+            --card-bg: #ffffff;
+        }
+
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(#ff9ff3 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.1);
+            margin-bottom: 10px;
+            font-size: 2.5rem;
+        }
+
+        .container {
+            background: var(--card-bg);
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            padding: 30px;
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            position: relative;
+        }
+
+        /* 转盘区域 */
+        .wheel-container {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin: 0 auto 20px;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            transition: transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99); /* 缓动动画 */
+        }
+
+        .pointer {
+            position: absolute;
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 30px solid var(--primary-color);
+            z-index: 10;
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.3));
+        }
+
+        /* 按钮区域 */
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        button {
+            border: none;
+            padding: 12px 25px;
+            border-radius: 50px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.2s;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        .btn-spin {
+            background: linear-gradient(45deg, var(--primary-color), #ff9f43);
+            color: white;
+            box-shadow: 0 4px 15px rgba(255, 107, 107, 0.4);
+            font-size: 1.2rem;
+            padding: 15px 40px;
+        }
+
+        .btn-reset {
+            background: #dfe6e9;
+            color: #636e72;
+        }
+
+        /* 选项列表区域 */
+        .options-area {
+            margin-top: 20px;
+            text-align: left;
+            border-top: 1px solid #eee;
+            padding-top: 15px;
+        }
+
+        .options-area h3 {
+            font-size: 1rem;
+            color: #636e72;
+            margin-bottom: 10px;
+        }
+
+        .tags-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            max-height: 150px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        /* 滚动条美化 */
+        .tags-container::-webkit-scrollbar {
+            width: 5px;
+        }
+        .tags-container::-webkit-scrollbar-thumb {
+            background: #ccc;
+            border-radius: 5px;
+        }
+
+        .tag {
+            background: #f1f2f6;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 0.9rem;
+            color: #2d3436;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: background 0.2s;
+        }
+
+        .tag span {
+            cursor: pointer;
+            color: #b2bec3;
+            font-weight: bold;
+        }
+        .tag span:hover {
+            color: var(--primary-color);
+        }
+
+        .add-input-group {
+            display: flex;
+            gap: 5px;
+            margin-top: 10px;
+        }
+
+        .add-input-group input {
+            flex: 1;
+            padding: 8px 15px;
+            border: 2px solid #eee;
+            border-radius: 20px;
+            outline: none;
+        }
+        .add-input-group input:focus {
+            border-color: var(--secondary-color);
+        }
+
+        /* 结果弹窗 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .modal {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            transform: scale(0.8);
+            transition: transform 0.3s;
+            max-width: 80%;
+        }
+
+        .modal.show {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .result-text {
+            font-size: 2rem;
+            color: var(--primary-color);
+            font-weight: bold;
+            margin: 20px 0;
+        }
+
+        /* 简单的彩带效果容器 */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 99;
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>今天吃什么？</h1>
+
+    <div class="container">
+        <div class="wheel-container">
+            <div class="pointer"></div>
+            <canvas id="wheelCanvas" width="600" height="600"></canvas>
+        </div>
+
+        <div class="controls">
+            <button class="btn-spin" id="spinBtn" onclick="spinWheel()">开始选择</button>
+            <button class="btn-reset" onclick="resetWheel()">重置</button>
+        </div>
+
+        <div class="options-area">
+            <h3>当前菜单 (点击 × 删除)</h3>
+            <div class="tags-container" id="tagsContainer">
+                <!-- 标签会动态生成在这里 -->
+            </div>
+            <div class="add-input-group">
+                <input type="text" id="newFoodInput" placeholder="输入想吃的食物..." onkeypress="handleEnter(event)">
+                <button onclick="addFood()" style="background: var(--secondary-color); color: white; padding: 8px 15px;">添加</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 结果弹窗 -->
+    <div class="modal-overlay" id="resultModal" onclick="closeModal()">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h2>🎉 命运的选择是：</h2>
+            <div class="result-text" id="resultText">火锅</div>
+            <button class="btn-spin" onclick="closeModal()">太棒了！</button>
+            <button class="btn-reset" onclick="closeModal(); spinWheel()">不满意，重选</button>
+        </div>
+    </div>
+
+    <canvas id="confetti-canvas"></canvas>
+
+    <script>
+        // 初始食物库
+        let foodList = [
+            "麻辣烫", "肯德基", "沙县小吃", "兰州拉面", "黄焖鸡米饭", 
+            "螺蛳粉", "寿司", "汉堡王", "烧烤", "饺子", 
+            "酸菜鱼", "牛排", "轻食沙拉", "冒菜", "炸鸡",
+            "盖浇饭", "米线", "披萨", "韩式拌饭", "麻辣烫"
+        ];
+
+        const colors = [
+            "#ff9ff3", "#feca57", "#ff6b6b", "#48dbfb", "#1dd1a1", 
+            "#54a0ff", "#5f27cd", "#c8d6e5", "#ff9f43", "#ee5253"
+        ];
+
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        let currentRotation = 0;
+        let isSpinning = false;
+
+        // 初始化
+        function init() {
+            renderTags();
+            drawWheel();
+        }
+
+        // 绘制转盘
+        function drawWheel() {
+            const numSegments = foodList.length;
+            const arcSize = (2 * Math.PI) / numSegments;
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = canvas.width / 2;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            for (let i = 0; i < numSegments; i++) {
+                const angle = i * arcSize;
+                
+                // 绘制扇形
+                ctx.beginPath();
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, angle, angle + arcSize);
+                ctx.lineTo(centerX, centerY);
+                ctx.fill();
+
+                // 绘制文字
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(angle + arcSize / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = "#fff";
+                ctx.font = "bold 24px Arial";
+                ctx.shadowColor = "rgba(0,0,0,0.3)";
+                ctx.shadowBlur = 4;
+                ctx.fillText(foodList[i], radius - 20, 10);
+                ctx.restore();
+            }
+        }
+
+        // 渲染标签列表
+        function renderTags() {
+            const container = document.getElementById('tagsContainer');
+            container.innerHTML = '';
+            foodList.forEach((food, index) => {
+                const tag = document.createElement('div');
+                tag.className = 'tag';
+                tag.innerHTML = `${food} <span onclick="removeFood(${index})">×</span>`;
+                container.appendChild(tag);
+            });
+        }
+
+        // 旋转逻辑
+        function spinWheel() {
+            if (isSpinning) return;
+            if (foodList.length < 2) {
+                alert("至少需要两个选项才能开始哦！");
+                return;
+            }
+
+            isSpinning = true;
+            document.getElementById('spinBtn').disabled = true;
+            document.getElementById('spinBtn').style.opacity = "0.7";
+
+            // 随机旋转圈数 (5 到 10 圈) + 随机角度
+            const randomSpins = Math.floor(Math.random() * 5) + 5; 
+            const randomDegree = Math.floor(Math.random() * 360);
+            const totalDegree = randomSpins * 360 + randomDegree;
+
+            // 应用 CSS 旋转
+            canvas.style.transform = `rotate(${currentRotation + totalDegree}deg)`;
+            
+            // 计算最终角度对应的食物
+            // 指针在上方 (270 度位置，或者说 -90 度)，我们需要计算旋转后哪个扇区停在了上方
+            // Canvas 绘制是从 0 度 (3 点钟方向) 开始顺时针。
+            // 指针在 270 度。
+            // 实际计算： (360 - (最终角度 % 360) + 270) % 360
+            
+            setTimeout(() => {
+                isSpinning = false;
+                document.getElementById('spinBtn').disabled = false;
+                document.getElementById('spinBtn').style.opacity = "1";
+                
+                currentRotation += totalDegree; // 更新当前角度，避免下次重置
+                
+                // 计算结果
+                const actualRotation = currentRotation % 360;
+                // 指针固定在顶部 (270 度/ -90 度)。
+                // 扇区角度大小
+                const segmentAngle = 360 / foodList.length;
+                
+                // 计算指针指向的索引
+                // 逻辑：转盘转了 actualRotation，相当于指针逆时针转了 actualRotation
+                // 初始指针在 270 度。
+                let pointerAngle = (270 - actualRotation) % 360;
+                if (pointerAngle < 0) pointerAngle += 360;
+                
+                const winningIndex = Math.floor(pointerAngle / segmentAngle);
+                
+                showResult(foodList[winningIndex]);
+                startConfetti();
+
+            }, 4000); // 与 CSS transition 时间一致
+        }
+
+        // 重置转盘
+        function resetWheel() {
+            canvas.style.transition = 'none';
+            canvas.style.transform = `rotate(0deg)`;
+            currentRotation = 0;
+            setTimeout(() => {
+                canvas.style.transition = 'transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99)';
+            }, 50);
+        }
+
+        // 显示结果
+        function showResult(food) {
+            const modal = document.getElementById('resultModal');
+            const text = document.getElementById('resultText');
+            text.innerText = food;
+            modal.style.display = 'flex';
+            // 强制重绘以触发 transition
+            setTimeout(() => modal.classList.add('show'), 10);
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('resultModal');
+            modal.classList.remove('show');
+            setTimeout(() => modal.style.display = 'none', 300);
+            stopConfetti();
+        }
+
+        // 添加食物
+        function addFood() {
+            const input = document.getElementById('newFoodInput');
+            const val = input.value.trim();
+            if (val) {
+                foodList.push(val);
+                input.value = '';
+                renderTags();
+                drawWheel();
+                resetWheel(); // 重置角度以便重新绘制
+            }
+        }
+
+        function handleEnter(e) {
+            if (e.key === 'Enter') addFood();
+        }
+
+        // 删除食物
+        function removeFood(index) {
+            if (isSpinning) return;
+            foodList.splice(index, 1);
+            renderTags();
+            drawWheel();
+            resetWheel();
+        }
+
+        // --- 简易彩带特效逻辑 ---
+        let confettiActive = false;
+        const confettiCanvas = document.getElementById('confetti-canvas');
+        const cCtx = confettiCanvas.getContext('2d');
+        let particles = [];
+
+        function resizeConfetti() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeConfetti);
+        resizeConfetti();
+
+        function startConfetti() {
+            confettiActive = true;
+            particles = [];
+            for(let i=0; i<100; i++) {
+                particles.push({
+                    x: Math.random() * confettiCanvas.width,
+                    y: Math.random() * confettiCanvas.height - confettiCanvas.height,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    size: Math.random() * 10 + 5,
+                    speedY: Math.random() * 3 + 2,
+                    speedX: Math.random() * 2 - 1
+                });
+            }
+            animateConfetti();
+        }
+
+        function stopConfetti() {
+            confettiActive = false;
+            cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        }
+
+        function animateConfetti() {
+            if (!confettiActive) return;
+            cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            
+            particles.forEach(p => {
+                cCtx.fillStyle = p.color;
+                cCtx.fillRect(p.x, p.y, p.size, p.size);
+                p.y += p.speedY;
+                p.x += p.speedX;
+                
+                if (p.y > confettiCanvas.height) {
+                    p.y = -10;
+                    p.x = Math.random() * confettiCanvas.width;
+                }
+            });
+            requestAnimationFrame(animateConfetti);
+        }
+
+        // 启动
+        init();
+
+    </script>
+</body>
+</html>
